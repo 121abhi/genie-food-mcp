@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { checkCancel, checkPlaceOrder, checkReplaceCart, isAffirmative, type LogEntry } from "../lib/gate";
+
+const preview = (id = "cf_1", ack = false): LogEntry => ({ kind: "tool", name: "preview_order", input: {}, output: { structuredContent: { confirmation_id: id, requires_high_value_ack: ack } } });
+const user = (text: string): LogEntry => ({ kind: "user", text });
+
+test("affirmative detection", () => {
+  for (const t of ["yes", "Yes, place it", "ok go ahead", "confirm", "haan kar do"]) assert.ok(isAffirmative(t), t);
+  for (const t of ["yes but make it 2", "no", "wait", "cancel", "change the dish", "what is the total?", ""]) assert.ok(!isAffirmative(t), t);
+});
+
+test("place_order blocked without preview", () => {
+  assert.equal(checkPlaceOrder([user("order a dosa"), user("yes")], "cf_1").ok, false);
+});
+test("place_order blocked when preview and place happen in same turn (no user reply after preview)", () => {
+  assert.equal(checkPlaceOrder([user("order a dosa"), preview()], "cf_1").ok, false);
+});
+test("place_order blocked for wrong confirmation id", () => {
+  assert.equal(checkPlaceOrder([user("order"), preview("cf_1"), user("yes")], "cf_x").ok, false);
+});
+test("place_order blocked when user did not confirm", () => {
+  assert.equal(checkPlaceOrder([user("order"), preview(), user("hmm what about the spice level?")], "cf_1").ok, false);
+});
+test("place_order blocked when cart changed after preview", () => {
+  const add: LogEntry = { kind: "tool", name: "add_to_cart", input: {}, output: {} };
+  assert.equal(checkPlaceOrder([user("order"), preview(), add, user("yes")], "cf_1").ok, false);
+});
+test("place_order allowed after preview + explicit yes; high value ack follows the preview", () => {
+  const v = checkPlaceOrder([user("order"), preview("cf_1", true), user("yes")], "cf_1");
+  assert.ok(v.ok && v.ackHighValue);
+});
+test("replace_cart only after mismatch + user agreement", () => {
+  const mism: LogEntry = { kind: "tool", name: "add_to_cart", input: {}, output: { structuredContent: { error: { code: "CART_RESTAURANT_MISMATCH" } } } };
+  assert.equal(checkReplaceCart([user("add"), mism]).ok, false);
+  assert.equal(checkReplaceCart([user("add"), mism, user("yes start fresh")]).ok, true);
+  assert.equal(checkReplaceCart([user("add"), user("yes")]).ok, false);
+});
+test("cancel only on user request", () => {
+  assert.equal(checkCancel([user("where is my order")]).ok, false);
+  assert.equal(checkCancel([user("please cancel my order")]).ok, true);
+});

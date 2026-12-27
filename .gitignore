@@ -1,0 +1,56 @@
+# Byte-compiled / Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Virtual environments (uv / venv / conda)
+.venv/
+venv/
+ENV/
+apps/api/.venv/
+apps/api/venv/
+
+# Environment variables & secrets (keep .env.example)
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+
+# Local scratch work (curl bodies, token tests, throwaway scripts)
+scratch/
+body.json
+
+# Local databases and downloads
+*.db
+*.sqlite
+*.sqlite3
+*.zip
+
+# Node / Next.js (for the Genie web app)
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+
+# Logs, OS & editor files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.neon

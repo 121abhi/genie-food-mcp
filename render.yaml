@@ -1,0 +1,29 @@
+# Render Blueprint: Twiggy API + MCP server (Docker, single web service).
+# Secrets (DATABASE_URL) are NOT stored here: Render asks for them in the dashboard (sync: false).
+services:
+  - type: web
+    name: twiggy-api
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: ./apps/api
+    plan: free
+    region: singapore          # closest to your Neon region (ap-southeast-1)
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false            # paste the Neon DIRECT url (no "-pooler") in the Render dashboard
+      - key: AUTO_CREATE_TABLES
+        value: "true"
+      - key: EVAL_TOKEN_ENABLED
+        value: "true"
+      - key: SIMULATOR_ENABLED
+        value: "true"
+      - key: SIM_SPEED
+        value: "1"
+      - key: MIN_PER_KM
+        value: "2"
+      - key: HANDOFF_MIN
+        value: "5"
+      - key: CORS_ORIGINS
+        value: "http://localhost:3000"   # add your Vercel URL after Day 3, comma separated
