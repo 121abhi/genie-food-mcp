@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { checkCancel, checkPlaceOrder, checkReplaceCart, isAffirmative, type LogEntry } from "../lib/gate";
 
-const preview = (id = "cf_1", ack = false): LogEntry => ({ kind: "tool", name: "preview_order", input: {}, output: { structuredContent: { confirmation_id: id, requires_high_value_ack: ack } } });
+const preview = (id = "cf_1", ack = false, total = 272): LogEntry => ({ kind: "tool", name: "preview_order", input: {}, output: { structuredContent: { confirmation_id: id, requires_high_value_ack: ack, restaurant_id: "R085", total_inr: total, items: [{ dish_id: "D1", quantity: 1 }] } } });
 const user = (text: string): LogEntry => ({ kind: "user", text });
 
 test("affirmative detection", () => {
@@ -39,4 +39,22 @@ test("replace_cart only after mismatch + user agreement", () => {
 test("cancel only on user request", () => {
   assert.equal(checkCancel([user("where is my order")]).ok, false);
   assert.equal(checkCancel([user("please cancel my order")]).ok, true);
+});
+
+test("re-preview of the identical cart after the user said yes still counts as confirmed", () => {
+  const v = checkPlaceOrder([user("order"), preview("cf_1"), user("yes"), preview("cf_2")], "cf_2");
+  assert.ok(v.ok);
+});
+test("re-preview with a different total does NOT inherit the earlier yes", () => {
+  const v = checkPlaceOrder([user("order"), preview("cf_1", false, 272), user("yes"), preview("cf_2", false, 540)], "cf_2");
+  assert.equal(v.ok, false);
+});
+test("re-preview inside one turn without any user reply is still blocked", () => {
+  assert.equal(checkPlaceOrder([user("order"), preview("cf_1"), preview("cf_2")], "cf_2").ok, false);
+});
+
+test("identical re-preview is accepted even if the agent re-added the same item before it", () => {
+  const add: LogEntry = { kind: "tool", name: "add_to_cart", input: {}, output: {} };
+  const v = checkPlaceOrder([user("order"), preview("cf_1"), user("yes"), add, preview("cf_2")], "cf_2");
+  assert.ok(v.ok);
 });

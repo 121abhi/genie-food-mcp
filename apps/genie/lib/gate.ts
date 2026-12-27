@@ -38,19 +38,34 @@ function lastIndex<T>(arr: T[], pred: (x: T) => boolean): number {
   return -1;
 }
 
+function previewSignature(o: any): string {
+  const items = (o?.items ?? []).map((l: any) => `${l.dish_id}x${l.quantity}`).sort().join(",");
+  return `${o?.restaurant_id}|${o?.total_inr}|${items}`;
+}
+
 export function checkPlaceOrder(log: LogEntry[], confirmationId: string): GateVerdict {
-  const p = lastIndex(
-    log,
-    (e) => e.kind === "tool" && e.name === "preview_order" && !!parseToolOutput(e.output)?.confirmation_id,
-  );
+  const isPreview = (e: LogEntry) => e.kind === "tool" && e.name === "preview_order" && !!parseToolOutput(e.output)?.confirmation_id;
+  const p = lastIndex(log, isPreview);
   if (p < 0) return { ok: false, reason: "No order preview exists. Call preview_order and show it to the user first." };
   const prev = parseToolOutput((log[p] as any).output);
   if (prev.confirmation_id !== confirmationId)
     return { ok: false, reason: "confirmation_id is not the one from the latest preview_order." };
-  const mutatedAfter = log.slice(p + 1).some((e) => e.kind === "tool" && (e.name === "add_to_cart"));
+
+  // A re-preview of the IDENTICAL cart (same restaurant, items, total, no cart change in between) does not
+  // reset consent: the user already saw and confirmed exactly this order. Anything different does reset it.
+  let start = p;
+  const sig = previewSignature(prev);
+  for (let q = p - 1; q >= 0; q--) {
+    const e = log[q];
+    if (isPreview(e)) {
+      if (previewSignature(parseToolOutput((e as any).output)) === sig) start = q;
+      else break;
+    }
+  }
+  const mutatedAfter = log.slice(p + 1).some((e) => e.kind === "tool" && e.name === "add_to_cart");
   if (mutatedAfter) return { ok: false, reason: "The cart changed after the preview. Call preview_order again and ask the user to confirm." };
   const lastUser = lastIndex(log, (e) => e.kind === "user");
-  if (lastUser < p) return { ok: false, reason: "The user has not replied since the preview. Show the preview and ask them to confirm." };
+  if (lastUser < start) return { ok: false, reason: "The user has not replied since the preview. Show the preview and ask them to confirm." };
   const text = (log[lastUser] as any).text as string;
   if (!isAffirmative(text)) return { ok: false, reason: "The user's latest message is not a clear confirmation. Ask them to confirm explicitly." };
   return { ok: true, ackHighValue: !!prev.requires_high_value_ack };
